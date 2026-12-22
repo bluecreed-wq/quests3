@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drop a Quest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070a14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070a14;--panel:#0c1224;--cyan:#00e5ff;--pink:#ff2bd6;--amber:#ffb800;--dim:#4b6a80;--cut:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:var(--bg);color:var(--cyan);font-family:"Chakra Petch",system-ui,sans-serif;
+  display:flex;align-items:center;justify-content:center;padding:20px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,229,255,.04) 0 1px,transparent 1px 3px)}
+main{width:100%;max-width:460px;background:var(--panel);border:1px solid rgba(0,229,255,.4);padding:22px;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+h1{font-size:28px;letter-spacing:1px;text-shadow:0 0 12px rgba(0,229,255,.7)}
+p.sub{color:var(--dim);font-size:14px;margin:6px 0 18px}
+label{display:block;font-size:13px;color:var(--pink);margin:12px 0 4px;font-weight:600}
+input,textarea{width:100%;background:var(--bg);border:1px solid rgba(0,229,255,.4);color:var(--cyan);
+  font:inherit;font-size:16px;padding:10px;outline:none}
+input:focus,textarea:focus{border-color:var(--pink);box-shadow:0 0 8px rgba(255,43,214,.4)}
+textarea{height:110px;resize:none}
+.count{text-align:right;font-size:12px;color:var(--dim);margin-top:2px}
+button{margin-top:16px;width:100%;padding:12px;font:inherit;font-weight:700;font-size:16px;letter-spacing:2px;
+  background:transparent;color:var(--pink);border:1px solid var(--pink);cursor:pointer;
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+button:hover:not(:disabled){background:var(--pink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:default}
+#status{margin-top:12px;font-size:14px;min-height:20px}
+#status.ok{color:var(--cyan)} #status.err{color:var(--amber)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Drop a quest</h1>
+  <p class="sub">Whatever you send shows up on my wrist. Keep it doable.</p>
+
+  <label for="who">Your name</label>
+  <input id="who" maxlength="20" placeholder="Anonymous" autocomplete="off">
+
+  <label for="msg">The quest</label>
+  <textarea id="msg" maxlength="140" placeholder="Do 10 pushups. Find a red car. Text someone you haven't talked to in a month."></textarea>
+  <div class="count"><span id="n">0</span>/140</div>
+
+  <button id="send">SEND QUEST</button>
+  <div id="status" role="status"></div>
+</main>
+
+<script>
+/* Must match TOPIC in index.html */
+const TOPIC = "gauntlet-4kx9q2mw7tzr";
+const COOLDOWN_MS = 30000;
+
+const msg = document.getElementById("msg"), who = document.getElementById("who"),
+      btn = document.getElementById("send"), status = document.getElementById("status");
+msg.addEventListener("input", ()=>document.getElementById("n").textContent = msg.value.length);
+
+function say(text, cls){ status.textContent = text; status.className = cls||""; }
+
+btn.addEventListener("click", ()=>{
+  const text = msg.value.trim(), name = who.value.trim() || "Anonymous";
+  if(!text){ say("Write a quest first.", "err"); return; }
+  let last = 0; try{ last = +localStorage.getItem("lastQuest")||0; }catch(e){}
+  const wait = COOLDOWN_MS - (Date.now()-last);
+  if(wait > 0){ say("Slow down. Try again in "+Math.ceil(wait/1000)+" seconds.", "err"); return; }
+
+  btn.disabled = true; say("Sending...");
+  fetch("https://ntfy.sh/"+TOPIC+"?title="+encodeURIComponent(name), { method:"POST", body:text })
+    .then(r=>{ if(!r.ok) throw new Error("server replied "+r.status); 
+      try{ localStorage.setItem("lastQuest", Date.now()); }catch(e){}
+      msg.value = ""; document.getElementById("n").textContent = 0;
+      say("Quest sent.", "ok"); })
+    .catch(err=>say("Could not send ("+(err.message||"blocked")+"). Check your connection and try again.", "err"))
+    .finally(()=>{ btn.disabled = false; });
+});
+</script>
+</body>
+</html>
